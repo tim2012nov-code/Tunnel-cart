@@ -32,6 +32,7 @@ public final class RailWalker {
         public int bx, by, bz;      // rail block at the end
         public boolean derailed;    // the rail ended (or is not connected) before the distance was covered
         public double curveAt = Double.POSITIVE_INFINITY; // path distance to the first curved rail met (0 = the start block)
+        public double slopeAt = Double.POSITIVE_INFINITY; // path distance to the first sloped rail met (0 = the start block)
     }
 
     private final Rails rails;
@@ -63,6 +64,7 @@ public final class RailWalker {
             if (from == null) t = ((x - p1x) * lx + (z - p1z) * lz) / (len * len);
             t = Math.max(0, Math.min(1, t));
             if (s.curved()) r.curveAt = Math.min(r.curveAt, walked);
+            if (s.ascending()) r.slopeAt = Math.min(r.slopeAt, walked);
             double y1 = by + e1[1] * 0, y2 = by + e2[1];       // the high end is one block up
             if (e1[1] != 0) { y1 = by + 1; y2 = by; }
             double left = (1 - t) * len;

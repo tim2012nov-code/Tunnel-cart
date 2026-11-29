@@ -109,9 +109,9 @@ Fabric-мод для Minecraft **1.20.1**. Вагонетка-проходчик
 ### 4.1.3
 * **Fixed: stopping on a climb (out of materials).** The trailing (seat) cart used the height of the cart relative to the wrong point of the slope, so after a stop it ended up up to 3 blocks too low - inside the rock (black screen, damage). It now keeps the same height above the rail along the whole path. A stalled cart also stays where it is instead of rolling back down the slope.
 * **Settings screen in Mod Menu** (`config/tunnelcart.json`) with an icon for the mod:
-  * *Tunnel cart speed on straight stretches*, 0.1 - 300 b/s (default 75; left half of the slider = 0.1..75, right half = 75..300; a red warning appears above 75). Turns (7.5 b/s) and slopes (10 b/s) are still slow.
+  * *Tunnel cart speed on straight stretches*, 0.1 - 500 b/s (default 75; left half of the slider = 0.1..75, right half = 75..500; a red warning appears above 75). Turns (7.5 b/s) and slopes (10 b/s) are still slow.
   * *Slowing zones grow with the speed* (turn, climb, descent, bypass over/under): linear fit through the measured points 10 b/s -> 1 block and 75 b/s -> 15 blocks: 20 b/s = 4, 100 = 21, 150 = 32, 255 = 54, 300 = 64 blocks. The minimum leg lengths follow (turn legs >= zone+1, climb/descent >= height + zone + 11) and the planner looks further ahead (zone + 17 blocks).
-  * *Speed limit of ordinary minecarts* 0.1 - 300 b/s (300 = no limit). It is a cap on top of High-Speed Rail and cannot make a cart faster than the High-Speed Rail config allows.
+  * *Speed limit of ordinary minecarts* 0.1 - 500 b/s (500 = default, the top of the slider). Applies instantly. Ordinary minecarts keep their speed on straights, powered rails accelerate them strongly, slopes are taken at up to 50 b/s, curves at 8 b/s; the rider's W / S push gently up to 10 b/s.
 * Mod Menu is optional (needed only to open the screen). The file can also be edited by hand.
 * Note: High-Speed Rail's own limit still applies; with the shipped config `cobbled_deepslate` is 255 b/s, so values above 255 need a higher `cartSpeed` for that block in `highspeed-rail.json5`.
 
@@ -129,7 +129,7 @@ Fabric-мод для Minecraft **1.20.1**. Вагонетка-проходчик
 * The tunnel menu no longer closes/refuses at high speed (distance check relaxed to 32 blocks).
 
 ### 4.1.6
-* **Own speed engine for the tunnel cart.** The cart is moved along the built path by the mod itself (no vanilla rail physics, no High-Speed Rail limit), so the slider value (up to 300 b/s) is the real speed. It brakes / accelerates smoothly with constant deceleration before a turn (7.5 b/s at the corner), before slopes (10 b/s) and before the end of the route (stops exactly at the target); the length of the slowing zones is the braking distance it needs.
+* **Own speed engine for the tunnel cart.** The cart is moved along the built path by the mod itself (no vanilla rail physics, no High-Speed Rail limit), so the slider value (up to 500 b/s) is the real speed. It brakes / accelerates smoothly with constant deceleration before a turn (7.5 b/s at the corner), before slopes (10 b/s) and before the end of the route (stops exactly at the target); the length of the slowing zones is the braking distance it needs.
 * **Speed follows the building pace.** The cart never outruns the built track; when the building is slower than the slider, a "speed limited" notice shows the real speed. Building is limited to ~30 ms per tick to protect the server TPS.
 * **Own engine for ordinary minecarts** (switch in the settings screen, `vanillaMinecartEngine` in `config/tunnelcart.json`, off by default): the cart is carried along the rails block by block for as far as it travels in a tick (curves and slopes work at any speed), the second slider is its real speed on any block, powered rails accelerate it, unpowered ones brake it, curved rails limit it to 8 b/s.
 

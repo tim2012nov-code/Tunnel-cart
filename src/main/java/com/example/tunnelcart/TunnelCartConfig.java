@@ -11,10 +11,10 @@ import java.nio.file.Path;
 
 /** Mod settings (config/tunnelcart.json). Speeds are in blocks per second, as the speedometer shows them. */
 public final class TunnelCartConfig {
-    public static final double MIN_SPEED = 0.1, MAX_SPEED = 300.0, RECOMMENDED_MAX = 75.0;
+    public static final double MIN_SPEED = 0.1, MAX_SPEED = 500.0, RECOMMENDED_MAX = 75.0;
 
     private static volatile double buildSpeed = 75.0;     // tunnel cart on straight stretches
-    private static volatile double vanillaSpeed = 300.0;  // ordinary minecarts; 300 = no limit
+    private static volatile double vanillaSpeed = 500.0;  // ordinary minecarts; 500 = no limit
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private TunnelCartConfig() {}
@@ -36,7 +36,7 @@ public final class TunnelCartConfig {
      * Length of every slowing zone (turn, climb, descent, bypass) for a given speed.
      * The cart has to spend at least one tick on the slow blocks, so the zone grows with the distance covered
      * per tick. Fitted to the measured points 10 b/s -> 1 block and 75 b/s -> 15 blocks (straight line), which gives
-     * 64 blocks at 300 b/s.
+     * 64 blocks at 300 b/s, 108 at 500 b/s.
      */
     public static int brakeFor(double bps) {
         double perTick = bps / 20.0;

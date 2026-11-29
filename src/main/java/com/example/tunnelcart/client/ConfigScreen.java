@@ -61,7 +61,7 @@ public class ConfigScreen extends Screen {
                 Text.translatable("tunnelcart.cfg.vanilla_hint").formatted(Formatting.GRAY), cx, top() + 76 + 24, 0xAAAAAA);
     }
 
-    /** Slider 0.1 .. 300 b/s: the left half is 0.1 .. 75, the right half 75 .. 300. */
+    /** Slider 0.1 .. 500 b/s: the left half is 0.1 .. 75, the right half 75 .. 500. */
     private static final class SpeedSlider extends SliderWidget {
         private final Text label;
         private final DoubleConsumer onChange;

@@ -15,11 +15,15 @@ import net.minecraft.world.World;
  * Speed is a velocity in blocks per tick; the cart covers exactly that distance per tick (also with a rider).
  * There is no drag and an unpowered powered rail does not brake: once accelerated, the cart keeps its speed on
  * straights. Powered rails accelerate it, the rider's W / S push it ({@link CartControl}).
- * Before a curve the speed drops to the vanilla 8 blocks/s.
+ * Before a curve the speed drops to the vanilla 8 blocks/s, on slopes (and just before them) to 50 blocks/s.
+ * A powered rail accelerates strongly (BOOST_BASE + BOOST_REL * speed per tick).
  */
 public final class CartEngine {
     private static final double CURVE_SPEED = 0.4;
+    private static final double SLOPE_SPEED = 2.5;      // 50 blocks/s on slopes
     private static final double GRAVITY = 0.0078125;
+    private static final double BOOST_BASE = 0.3;       // powered rail: blocks/tick gained per tick at low speed (6 b/s per tick)
+    private static final double BOOST_REL = 0.05;       // ... plus this share of the current speed (so it keeps pulling at 300+ b/s)
 
     private CartEngine() {}
 
@@ -73,13 +77,26 @@ public final class CartEngine {
         double reach = carry * mag + 1.5;
         RailWalker.Result ahead = walker.walk(pos.getX(), pos.getY(), pos.getZ(), c.getX(), c.getZ(), dx, dz, reach);
         if (ahead.curveAt < reach) mag = Math.min(mag, CURVE_SPEED);
+        else if (ahead.slopeAt < reach || shape.ascending()) mag = Math.min(mag, SLOPE_SPEED);
 
         RailWalker.Result r = walker.walk(pos.getX(), pos.getY(), pos.getZ(), c.getX(), c.getZ(), dx, dz, carry * mag);
         c.setPosition(r.x, r.y + 0.0625, r.z);
         dx = r.dirX; dz = r.dirZ;
 
         if (c.isTouchingWater()) mag *= 0.95;                        // only water slows the cart down
-        if (powered && mag > 0.01) mag = Math.min(cap, mag + 0.06);  // a powered rail accelerates
+        // a powered rail accelerates: the one the cart started this tick on or the one it has reached (fast carts skip many rails per tick)
+        boolean boost = powered;
+        if (!boost && (r.bx != pos.getX() || r.by != pos.getY() || r.bz != pos.getZ())) {
+            BlockPos ep = new BlockPos(r.bx, r.by, r.bz);
+            if (w.isChunkLoaded(ep)) {
+                BlockState es = w.getBlockState(ep);
+                boost = es.isOf(Blocks.POWERED_RAIL) && es.get(PoweredRailBlock.POWERED);
+            }
+        }
+        if (boost && mag > 0.01) {
+            double lim = (ahead.curveAt < reach) ? CURVE_SPEED : (ahead.slopeAt < reach || shape.ascending()) ? SLOPE_SPEED : cap;
+            if (mag < lim) mag = Math.min(lim, mag + BOOST_BASE + BOOST_REL * mag);
+        }
 
         st.tc$set(mag, dx, dz);
         c.setVelocity(dx * mag, 0.0, dz * mag);
