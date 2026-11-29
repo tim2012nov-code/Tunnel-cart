@@ -22,6 +22,9 @@ public final class TunnelCartConfig {
     public static double buildSpeed() { return buildSpeed; }
     public static double vanillaSpeed() { return vanillaSpeed; }
 
+    /** Kept only so that a leftover HsrConfig.java still compiles; nothing uses it. */
+    public static int hsrSpeed() { return Math.max(1, (int) Math.round(Math.max(buildSpeed, vanillaSpeed))); }
+
     public static void set(double build, double vanilla) {
         buildSpeed = clamp(build);
         vanillaSpeed = clamp(vanilla);
