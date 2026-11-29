@@ -3,7 +3,6 @@ package com.example.tunnelcart.mixin;
 import com.example.tunnelcart.CartEngine;
 import com.example.tunnelcart.ExtensionCartEntity;
 import com.example.tunnelcart.TcCart;
-import com.example.tunnelcart.TunnelCartConfig;
 import com.example.tunnelcart.TunnelCartEntity;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
@@ -14,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Ordinary minecarts: the rail step is replaced by {@link CartEngine} when the engine is switched on in the settings. */
+/** Ordinary minecarts: the rail step is replaced by {@link CartEngine} (always on). */
 @Mixin(AbstractMinecartEntity.class)
 public abstract class AbstractMinecartEntityMixin implements TcCart {
     @Unique private double tc$speed, tc$dx, tc$dz;
@@ -27,7 +26,7 @@ public abstract class AbstractMinecartEntityMixin implements TcCart {
     @Inject(method = "moveOnRail", at = @At("HEAD"), cancellable = true)
     private void tunnelcart$engine(BlockPos pos, BlockState state, CallbackInfo ci) {
         AbstractMinecartEntity self = (AbstractMinecartEntity) (Object) this;
-        if (!TunnelCartConfig.vanillaEngine() || self.getWorld().isClient
+        if (self.getWorld().isClient
                 || self instanceof TunnelCartEntity || self instanceof ExtensionCartEntity) return;
         if (CartEngine.move(self, this, pos, state)) ci.cancel();
     }

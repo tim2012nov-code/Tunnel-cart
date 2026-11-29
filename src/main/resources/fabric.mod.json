@@ -23,7 +23,6 @@
     "java": ">=17"
   },
   "suggests": {
-    "highspeed-rail": "*",
     "modmenu": "*"
   },
   "icon": "assets/tunnelcart/icon.png",

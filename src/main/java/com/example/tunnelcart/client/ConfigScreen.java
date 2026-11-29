@@ -1,6 +1,5 @@
 package com.example.tunnelcart.client;
 
-import com.example.tunnelcart.HsrConfig;
 import com.example.tunnelcart.TunnelCartConfig;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -23,40 +22,24 @@ public class ConfigScreen extends Screen {
         this.parent = parent;
     }
 
-    private boolean engineOn = TunnelCartConfig.vanillaEngine();
-    private ButtonWidget engineToggle;
-
-    private Text engineLabel() {
-        return Text.translatable("tunnelcart.cfg.engine").append(": ").append(Text.translatable(engineOn ? "options.on" : "options.off"));
-    }
+    /** Every change goes live at once (also in a running world); "Done" only saves the file. */
+    private void applyLive() { TunnelCartConfig.set(tunnel, vanilla); }
 
     private int top() { return height / 2 - 90; }
 
     @Override
     protected void init() {
         int w = 260, x = width / 2 - w / 2;
-        addDrawableChild(new SpeedSlider(x, top(), w, 20, Text.translatable("tunnelcart.cfg.tunnel"), tunnel, v -> tunnel = v));
-        engineToggle = addDrawableChild(ButtonWidget.builder(engineLabel(), b -> { engineOn = !engineOn; engineToggle.setMessage(engineLabel()); }).dimensions(x, top() + 76, w, 20).build());
-        addDrawableChild(new SpeedSlider(x, top() + 100, w, 20, Text.translatable("tunnelcart.cfg.vanilla"), vanilla, v -> vanilla = v));
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, b -> close()).dimensions(width / 2 - 100, top() + 152, 200, 20).build());
+        addDrawableChild(new SpeedSlider(x, top(), w, 20, Text.translatable("tunnelcart.cfg.tunnel"), tunnel, v -> { tunnel = v; applyLive(); }));
+        addDrawableChild(new SpeedSlider(x, top() + 76, w, 20, Text.translatable("tunnelcart.cfg.vanilla"), vanilla, v -> { vanilla = v; applyLive(); }));
+        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, b -> close()).dimensions(width / 2 - 100, top() + 128, 200, 20).build());
     }
 
 
     @Override
     public void close() {
         TunnelCartConfig.set(tunnel, vanilla);
-        TunnelCartConfig.setVanillaEngine(engineOn);
         TunnelCartConfig.save();
-        // the fast blocks of the list (HsrConfig.BLOCKS) go into the config of High-Speed Rail, added if missing
-        if (HsrConfig.present()) {
-            boolean restart = false;
-            try {
-                if (HsrConfig.setSpeed(TunnelCartConfig.hsrSpeed())) restart = !HsrConfig.reload();
-            } catch (Exception e) {
-                restart = true;
-            }
-            if (restart) { client.setScreen(new RestartNoticeScreen(parent)); return; }
-        }
         client.setScreen(parent);
     }
 
@@ -74,22 +57,8 @@ public class ConfigScreen extends Screen {
                     Text.translatable("tunnelcart.cfg.warn", (int) TunnelCartConfig.RECOMMENDED_MAX).formatted(Formatting.RED, Formatting.BOLD), cx, y, 0xFF5555);
             y += 12;
         }
-        if (HsrConfig.present()) {
-            int now = HsrConfig.fastSpeed();
-            int target = Math.max(1, (int) Math.round(Math.max(tunnel, vanilla)));
-            if (now != target) {
-                ctx.drawCenteredTextWithShadow(textRenderer,
-                        Text.translatable("tunnelcart.cfg.hsr_warn", now, target).formatted(Formatting.GOLD), cx, y, 0xFFAA00);
-            } else {
-                ctx.drawCenteredTextWithShadow(textRenderer,
-                        Text.translatable("tunnelcart.cfg.hsr", now).formatted(Formatting.GRAY), cx, y, 0xAAAAAA);
-            }
-        } else {
-            ctx.drawCenteredTextWithShadow(textRenderer,
-                    Text.translatable("tunnelcart.cfg.hsr_missing").formatted(Formatting.GRAY), cx, y, 0xAAAAAA);
-        }
         ctx.drawCenteredTextWithShadow(textRenderer,
-                Text.translatable("tunnelcart.cfg.vanilla_hint").formatted(Formatting.GRAY), cx, top() + 100 + 24, 0xAAAAAA);
+                Text.translatable("tunnelcart.cfg.vanilla_hint").formatted(Formatting.GRAY), cx, top() + 76 + 24, 0xAAAAAA);
     }
 
     /** Slider 0.1 .. 300 b/s: the left half is 0.1 .. 75, the right half 75 .. 300. */

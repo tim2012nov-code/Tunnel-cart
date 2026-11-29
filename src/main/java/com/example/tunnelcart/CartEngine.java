@@ -10,10 +10,11 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 /**
- * Own movement of ordinary minecarts on rails, replacing the vanilla rail step (and so also the limits of
- * High-Speed Rail). Same rules as vanilla (slopes, powered / unpowered rails, drag) but the cart is carried along the
+ * Own movement of ordinary minecarts on rails, replacing the vanilla rail step. The cart is carried along the
  * rails block by block for as far as it travels in a tick, so it follows curves and slopes at any speed.
- * Speed is a velocity in blocks per tick (what a speed display shows); a carried cart covers 0.75 of it.
+ * Speed is a velocity in blocks per tick; the cart covers exactly that distance per tick (also with a rider).
+ * There is no drag and an unpowered powered rail does not brake: once accelerated, the cart keeps its speed on
+ * straights. Powered rails accelerate it, the rider's W / S push it ({@link CartControl}).
  * Before a curve the speed drops to the vanilla 8 blocks/s.
  */
 public final class CartEngine {
@@ -56,14 +57,18 @@ public final class CartEngine {
         // along the rail: its direction in the sense of travel
         double[] axis = axis(shape);
         if (vx * axis[0] + vz * axis[1] < 0) { axis[0] = -axis[0]; axis[1] = -axis[1]; }
+        // the rider's W / S push along the rail
+        double[] pushed = CartControl.apply(c, axis, vx, vz);
+        vx = pushed[0]; vz = pushed[1];
+        if (vx * axis[0] + vz * axis[1] < 0) { axis[0] = -axis[0]; axis[1] = -axis[1]; }
         mag = Math.hypot(vx, vz);
         dx = axis[0]; dz = axis[1];
 
-        if (unpowered) mag = mag < 0.03 ? 0.0 : mag * 0.5;           // an unpowered powered rail brakes
+        if (unpowered && mag < 0.03) mag = 0.0;                      // a (nearly) stopped cart stays put on an unpowered rail
         double cap = TunnelCartConfig.vanillaSpeed() / 20.0;
         mag = Math.min(mag, cap);
 
-        double carry = c.hasPassengers() ? 0.75 : 1.0;
+        double carry = 1.0;
         // a curve within reach (this tick's way and a little more): slow down to what a curve can take
         double reach = carry * mag + 1.5;
         RailWalker.Result ahead = walker.walk(pos.getX(), pos.getY(), pos.getZ(), c.getX(), c.getZ(), dx, dz, reach);
@@ -73,10 +78,8 @@ public final class CartEngine {
         c.setPosition(r.x, r.y + 0.0625, r.z);
         dx = r.dirX; dz = r.dirZ;
 
-        double drag = c.hasPassengers() ? 0.997 : 0.96;
-        mag *= drag;
-        if (c.isTouchingWater()) mag *= 0.95;
-        if (powered && mag > 0.01) mag = Math.min(cap, mag + 0.06 + mag * (1.0 - drag));   // accelerates (and makes up for the drag)
+        if (c.isTouchingWater()) mag *= 0.95;                        // only water slows the cart down
+        if (powered && mag > 0.01) mag = Math.min(cap, mag + 0.06);  // a powered rail accelerates
 
         st.tc$set(mag, dx, dz);
         c.setVelocity(dx * mag, 0.0, dz * mag);

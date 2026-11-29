@@ -46,17 +46,11 @@
  "tunnelcart.cfg.vanilla": "Скорость обычных вагонеток",
  "tunnelcart.cfg.brake": "Тормозные зоны: %s блоков",
  "tunnelcart.cfg.warn": "Не рекомендуется выше %s б/с!",
- "tunnelcart.cfg.vanilla_hint": "С движком: настоящая скорость, любые блоки, кривые — 8 б/с. Без: потолок поверх High-Speed Rail.",
- "tunnelcart.cfg.hsr": "High-Speed Rail: блоки сейчас на %s б/с",
- "tunnelcart.cfg.hsr_warn": "High-Speed Rail: %s → %s б/с. Применится по «Готово»; если не изменится — перезапусти игру",
- "tunnelcart.cfg.hsr_missing": "High-Speed Rail не найден — скорость ограничивается только модом",
- "tunnelcart.restart.title": "Нужен перезапуск игры",
- "tunnelcart.restart.line1": "Скорость в конфиге High-Speed Rail записана, но на лету не применилась.",
- "tunnelcart.restart.line2": "Перезапусти Minecraft, чтобы она вступила в силу.",
+ "tunnelcart.cfg.vanilla_hint": "Свой движок: настоящая скорость на любых блоках, кривые — 8 б/с. Настройки применяются сразу, прямо в мире.",
  "tunnelcart.stopped_by_shift": "Проходчик: остановлен (ты встал с сиденья)",
  "tunnelcart.detour_over": "Проходчик: впереди старый путь — иду НАД ним. Булыжник перед подъёмом (%s блоков) — это тормозные блоки, так и должно быть.",
  "tunnelcart.detour_under": "Проходчик: впереди старый путь — иду ПОД ним. Булыжник перед спуском (%s блоков) — это тормозные блоки, так и должно быть.",
- "tunnelcart.cfg.engine": "Свой движок обычных вагонеток",
  "tunnelcart.alert.title.pace": "СКОРОСТЬ ОГРАНИЧЕНА",
- "tunnelcart.alert.pace": "Стройка не успевает: едем %s б/с из %s"
+ "tunnelcart.alert.pace": "Стройка не успевает: едем %s б/с из %s",
+ "tunnelcart.speedometer": "Скорость: %s б/с"
 }
