@@ -37,16 +37,22 @@ public class ExtensionCartEntity extends ChestMinecartEntity {
     public void tick() {
         if (!getWorld().isClient && getWorld() instanceof ServerWorld sw) {
             if (leader != null && sw.getEntity(leader) instanceof TunnelCartEntity t && t.isAlive()) {
-                setVelocity(t.getVelocity());
+                setVelocity(0, 0, 0);          // the position is set from the leader, no rail physics of our own
                 super.tick();
-                Vec3d p = t.pointBehind(1.5);   // along the built path, so it also follows a turn
-                setPosition(p.x, p.y, p.z);
-                setYaw(t.getYaw());
+                follow(t);
                 return;
             }
             setVelocity(0, getVelocity().y, 0);
         }
         super.tick();
+    }
+
+    /** Puts the seat cart 1.5 blocks behind the tunnel cart along the built path (also called by the tunnel cart itself, so it never lags a tick). */
+    public void follow(TunnelCartEntity t) {
+        Vec3d p = t.pointBehind(1.5);
+        setPosition(p.x, p.y, p.z);
+        setYaw(t.getYaw());
+        setVelocity(t.getVelocity());
     }
 
     @Override

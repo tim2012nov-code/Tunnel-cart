@@ -15,12 +15,15 @@ public final class TunnelCartConfig {
 
     private static volatile double buildSpeed = 75.0;     // tunnel cart on straight stretches
     private static volatile double vanillaSpeed = 300.0;  // ordinary minecarts; 300 = no limit
+    private static volatile boolean vanillaEngine = false; // own movement engine for ordinary minecarts
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private TunnelCartConfig() {}
 
     public static double buildSpeed() { return buildSpeed; }
     public static double vanillaSpeed() { return vanillaSpeed; }
+    public static boolean vanillaEngine() { return vanillaEngine; }
+    public static void setVanillaEngine(boolean on) { vanillaEngine = on; }
     public static boolean vanillaLimited() { return vanillaSpeed < MAX_SPEED - 1e-9; }
     /** What goes into the High-Speed Rail file: the block must allow the faster of the two kinds of cart; each kind is capped separately by this mod. */
     public static int hsrSpeed() { return Math.max(1, (int) Math.round(Math.max(buildSpeed, vanillaSpeed))); }
@@ -58,6 +61,7 @@ public final class TunnelCartConfig {
             double b = o.has("tunnelCartSpeed") ? o.get("tunnelCartSpeed").getAsDouble() : buildSpeed;
             double v = o.has("vanillaMinecartSpeed") ? o.get("vanillaMinecartSpeed").getAsDouble() : vanillaSpeed;
             set(b, v);
+            if (o.has("vanillaMinecartEngine")) vanillaEngine = o.get("vanillaMinecartEngine").getAsBoolean();
         } catch (Exception ignored) { /* keep defaults */ }
     }
 
@@ -66,6 +70,7 @@ public final class TunnelCartConfig {
             JsonObject o = new JsonObject();
             o.addProperty("tunnelCartSpeed", buildSpeed);
             o.addProperty("vanillaMinecartSpeed", vanillaSpeed);
+            o.addProperty("vanillaMinecartEngine", vanillaEngine);
             Files.writeString(file(), GSON.toJson(o), StandardCharsets.UTF_8);
         } catch (Exception ignored) { /* not fatal */ }
     }

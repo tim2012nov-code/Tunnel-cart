@@ -23,20 +23,29 @@ public class ConfigScreen extends Screen {
         this.parent = parent;
     }
 
-    private int top() { return height / 2 - 78; }
+    private boolean engineOn = TunnelCartConfig.vanillaEngine();
+    private ButtonWidget engineToggle;
+
+    private Text engineLabel() {
+        return Text.translatable("tunnelcart.cfg.engine").append(": ").append(Text.translatable(engineOn ? "options.on" : "options.off"));
+    }
+
+    private int top() { return height / 2 - 90; }
 
     @Override
     protected void init() {
         int w = 260, x = width / 2 - w / 2;
         addDrawableChild(new SpeedSlider(x, top(), w, 20, Text.translatable("tunnelcart.cfg.tunnel"), tunnel, v -> tunnel = v));
-        addDrawableChild(new SpeedSlider(x, top() + 84, w, 20, Text.translatable("tunnelcart.cfg.vanilla"), vanilla, v -> vanilla = v));
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, b -> close()).dimensions(width / 2 - 100, top() + 134, 200, 20).build());
+        engineToggle = addDrawableChild(ButtonWidget.builder(engineLabel(), b -> { engineOn = !engineOn; engineToggle.setMessage(engineLabel()); }).dimensions(x, top() + 76, w, 20).build());
+        addDrawableChild(new SpeedSlider(x, top() + 100, w, 20, Text.translatable("tunnelcart.cfg.vanilla"), vanilla, v -> vanilla = v));
+        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, b -> close()).dimensions(width / 2 - 100, top() + 152, 200, 20).build());
     }
 
 
     @Override
     public void close() {
         TunnelCartConfig.set(tunnel, vanilla);
+        TunnelCartConfig.setVanillaEngine(engineOn);
         TunnelCartConfig.save();
         // the fast blocks of the list (HsrConfig.BLOCKS) go into the config of High-Speed Rail, added if missing
         if (HsrConfig.present()) {
@@ -80,7 +89,7 @@ public class ConfigScreen extends Screen {
                     Text.translatable("tunnelcart.cfg.hsr_missing").formatted(Formatting.GRAY), cx, y, 0xAAAAAA);
         }
         ctx.drawCenteredTextWithShadow(textRenderer,
-                Text.translatable("tunnelcart.cfg.vanilla_hint").formatted(Formatting.GRAY), cx, top() + 84 + 24, 0xAAAAAA);
+                Text.translatable("tunnelcart.cfg.vanilla_hint").formatted(Formatting.GRAY), cx, top() + 100 + 24, 0xAAAAAA);
     }
 
     /** Slider 0.1 .. 300 b/s: the left half is 0.1 .. 75, the right half 75 .. 300. */

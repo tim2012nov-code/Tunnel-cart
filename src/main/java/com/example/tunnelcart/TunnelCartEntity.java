@@ -45,9 +45,8 @@ import java.util.UUID;
 public class TunnelCartEntity extends ChestMinecartEntity {
     private static final TagKey<Block> C_ORES = TagKey.of(RegistryKeys.BLOCK, new Identifier("c", "ores"));
     private static final int FLAGS = Block.NOTIFY_LISTENERS;
-    private static final double TURN_SPEED = 0.375; // 7.5 blocks/s around a turn
+    private static final long BUILD_NANOS = 30_000_000L; // time the building may take per tick (keeps the server at 20 TPS)
     private static final int SLOPE_TORCH = 16;   // torch spacing
-    private static final double SLOPE_SPEED = 0.5; // blocks/tick (10 bps) on and right before slopes
 
     private PathPlan plan = null;
     private int built = 0;
@@ -61,6 +60,14 @@ public class TunnelCartEntity extends ChestMinecartEntity {
     private static final int ALERT_REPEAT = 600;    // a problem that stays is announced again every 30 seconds
     private String alertKey = null;               // what is on screen now (null = nothing of ours)
     private int alertAge = 0;
+    // speed engine: the cart is moved along the path by the mod itself (no vanilla rail physics, no High-Speed Rail)
+    private double prog = 0.0;          // position along the path in nodes
+    private boolean progInit = false;
+    private double engineV = 0.0;       // speed, blocks per tick
+    private int paceAlertAge = -100000;
+    private final SpeedEngine.State eng = new SpeedEngine.State();
+    private Vec3d enginePos = null;      // where the engine puts the cart at the end of this tick
+    private double[] engineDir = {0, 1};
     private String issue = null;
     private Object[] issueArgs = new Object[0];
     private Inventory pool = this;
@@ -106,7 +113,7 @@ public class TunnelCartEntity extends ChestMinecartEntity {
             else if (front.slope != PathPlan.Slope.FLAT) err = "coord_busy";
             else {
                 PathPlan np = PathPlan.toTarget(front.pos, front.out, x, y != null ? y : front.pos.getY(), z, TunnelCartConfig.brake());
-                plan = np; built = 0; lastProg = 0; planner.reset(0);
+                plan = np; built = 0; lastProg = 0; planner.reset(0); progInit = false;
                 tx = x; ty = np.origin().getY() + np.dy(); tz = z;
                 running = true;
             }
@@ -143,6 +150,7 @@ public class TunnelCartEntity extends ChestMinecartEntity {
     @Override
     public void tick() {
         Vec3d before = getPos();
+        enginePos = null;
         boolean hold = false;       // stalled: stay where we are (no rolling back down a slope)
         if (!getWorld().isClient && getWorld() instanceof ServerWorld sw) {
             if (plan == null || !running) {
@@ -153,37 +161,19 @@ public class TunnelCartEntity extends ChestMinecartEntity {
                 issueArgs = new Object[0];
                 pool = poolNow();
                 double cfgSpeed = TunnelCartConfig.buildSpeed();
-                if (plan.brake() != TunnelCartConfig.brakeFor(cfgSpeed)) plan.setBrake(TunnelCartConfig.brakeFor(cfgSpeed));
-                double max = Math.min(getMaxSpeed(), cfgSpeed / 20.0); // High-Speed Rail limit, and the slider of the mod menu
-                Direction h0 = plan.heading();
-                BlockPos o = plan.origin();
-                double along0 = (getX() - o.getX() - 0.5) * h0.getOffsetX() + (getZ() - o.getZ() - 0.5) * h0.getOffsetZ();
-                double prog;
-                Direction dir;
-                if (lastProg == 0 && along0 <= 0.0) {
-                    prog = along0; dir = h0;
-                } else {
-                    int bx = getBlockX(), bz = getBlockZ();
-                    int hi = Math.min(built, lastProg + 24);
-                    for (int j = lastProg; j <= hi; j++) {
-                        BlockPos np = plan.node(j).pos;
-                        if (np.getX() == bx && np.getZ() == bz) lastProg = j;
-                    }
-                    prog = lastProg;
-                    dir = plan.node(lastProg).out;
-                }
+                int brakeLen = TunnelCartConfig.brakeFor(cfgSpeed);
+                if (plan.brake() != brakeLen) plan.setBrake(brakeLen);
+                double vmax = cfgSpeed / 20.0;                  // blocks per tick
+                if (!progInit) { prog = initialProg(); progInit = true; }
+                lastProg = Math.max(0, Math.min(built, (int) Math.floor(prog)));
 
-                int perTick = (int) Math.ceil(max);
-                for (int j = Math.max(0, lastProg); j <= Math.min(built, lastProg + perTick + 2); j++) {
-                    if (plan.node(j).slope != PathPlan.Slope.FLAT) { max = Math.min(max, SLOPE_SPEED); break; }
-                }
-                // through the turn (and its slowing zones) never faster than a curved rail can take, whatever the power / HSR says
-                if (plan.hasTurn() && lastProg >= plan.turnIndex() - plan.brake() && lastProg <= plan.turnIndex() + plan.brake())
-                    max = Math.min(max, TURN_SPEED);
+                // build ahead of the cart (never longer than the time budget, so the server keeps its tick rate)
+                int perTick = (int) Math.ceil(vmax);
                 int target = (int) Math.floor(prog) + Math.max(6, perTick * 3 + 3);
                 if (plan.hasTarget()) target = Math.min(target, plan.total());
                 int budget = perTick + 3;
-                while (built < target && budget-- > 0) {
+                long t0 = System.nanoTime();
+                while (built < target && budget-- > 0 && System.nanoTime() - t0 < BUILD_NANOS) {
                     int detoursBefore = plan.detours().size();
                     if (!ensureDetour(sw, built + 1)) break;
                     if (plan.detours().size() > detoursBefore) announceDetour(sw, plan.detours().get(plan.detours().size() - 1));
@@ -191,14 +181,29 @@ public class TunnelCartEntity extends ChestMinecartEntity {
                     built++;
                 }
                 boolean finished = plan.hasTarget() && built >= plan.total();
-                double speed = Math.max(0.0, Math.min(max, built - prog - (finished ? 0.0 : 1.0)));
-                if (finished && lastProg >= plan.total()) {
+
+                // speed engine: slider speed, slowed by the path (turns, slopes, the end) and by the lead over the building
+                eng.prog = prog; eng.v = engineV;
+                SpeedEngine.step(plan, eng, built, finished, cfgSpeed);
+                prog = eng.prog; engineV = eng.v;
+                double vProfile = eng.vProfile, vPace = eng.vPace;
+                lastProg = Math.max(0, Math.min(built, (int) Math.floor(prog)));
+                if (finished && prog >= plan.total() - 1e-6) {
                     running = false;
-                    speed = 0;
+                    engineV = 0;
                     alert(sw, sw.getPlayers(pl -> pl.squaredDistanceTo(this) < 2500), "done", new Object[0]);
                 }
-                setVelocity(dir.getOffsetX() * speed, getVelocity().y, dir.getOffsetZ() * speed);
-                hold = speed <= 1e-9;
+                double[] at = plan.pathAt(prog), dr = plan.dirAt(prog);
+                enginePos = new Vec3d(at[0], at[1] + 0.0625, at[2]);
+                engineDir = dr;
+                double speed = engineV;
+                hold = false;
+                // the building is slower than the slider: say what the real speed is
+                if (vPace < Math.min(vProfile, vmax) * 0.85 && vmax > 0.5 && !finished && age - paceAlertAge >= ALERT_REPEAT && getFirstPassenger() != null) {
+                    paceAlertAge = age;
+                    alert(sw, sw.getPlayers(pl -> pl.squaredDistanceTo(this) < 2500), "pace",
+                            new Object[]{String.format("%.0f", engineV * 20.0), String.format("%.0f", cfgSpeed)});
+                }
 
                 if (age % 20 == 0) flushJunk(sw);
                 if (issue != null && speed < 0.05) {
@@ -213,10 +218,31 @@ public class TunnelCartEntity extends ChestMinecartEntity {
                 }
             }
         }
+        if (enginePos != null) setVelocity(0, 0, 0);      // the vanilla rail physics must not move a cart the engine drives
         super.tick();
-        if (hold && !getWorld().isClient && getWorld().getBlockState(BlockPos.ofFloored(before)).isIn(net.minecraft.registry.tag.BlockTags.RAILS)) {
+        if (enginePos != null && !getWorld().isClient) {
+            double dx = enginePos.x - before.x, dz = enginePos.z - before.z;
+            setPosition(enginePos);
+            setVelocity(engineDir[0] * engineV, 0, engineDir[1] * engineV);   // what a speed display shows
+            if (dx * dx + dz * dz > 1e-6) setYaw((float) (Math.atan2(-dz, -dx) * 180.0 / Math.PI));
+            enginePos = null;
+            ExtensionCartEntity seat = getExt();
+            if (seat != null) seat.follow(this);       // the seat cart moves in the same tick, so it never lags behind
+        } else if (hold && !getWorld().isClient && getWorld().getBlockState(BlockPos.ofFloored(before)).isIn(net.minecraft.registry.tag.BlockTags.RAILS)) {
             setPosition(before); setVelocity(0, 0, 0);
         }
+    }
+
+    // ------------------------------------------------------------ speed engine
+    /** Where the cart is on the path when the engine starts (world loaded / first tick): node + distance past its centre. */
+    private double initialProg() {
+        Direction h0 = plan.heading();
+        BlockPos o = plan.origin();
+        double along0 = (getX() - o.getX() - 0.5) * h0.getOffsetX() + (getZ() - o.getZ() - 0.5) * h0.getOffsetZ();
+        if (lastProg == 0 && along0 <= 0.0) return along0;
+        PathPlan.Node n = plan.node(lastProg);
+        double d = (getX() - n.pos.getX() - 0.5) * n.out.getOffsetX() + (getZ() - n.pos.getZ() - 0.5) * n.out.getOffsetZ();
+        return lastProg + Math.max(-0.5, Math.min(0.5, d));
     }
 
     // ------------------------------------------------------------ alerts
@@ -231,6 +257,7 @@ public class TunnelCartEntity extends ChestMinecartEntity {
             case "done" -> { color = Formatting.GREEN; sound = SoundEvents.ENTITY_PLAYER_LEVELUP; kind = "done"; }
             case "coord_ok" -> { color = Formatting.GREEN; sound = SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP; kind = "ok"; }
             case "need_rail", "need_cobbled", "need_plain_rail", "need_brake" -> { color = Formatting.GOLD; sound = SoundEvents.BLOCK_BELL_USE; kind = "stop"; }
+            case "pace" -> { color = Formatting.AQUA; sound = SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP; pitch = 0.8f; kind = "pace"; }
             case "chunk" -> { color = Formatting.YELLOW; sound = SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP; pitch = 0.6f; kind = "stop"; }
             case "blocked", "blocked_path" -> { color = Formatting.RED; sound = SoundEvents.ENTITY_VILLAGER_NO; pitch = 0.8f; kind = "stop"; }
             default -> { color = Formatting.RED; sound = SoundEvents.ENTITY_VILLAGER_NO; kind = "error"; }   // coord_* errors

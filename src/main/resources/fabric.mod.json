@@ -26,5 +26,8 @@
     "highspeed-rail": "*",
     "modmenu": "*"
   },
-  "icon": "assets/tunnelcart/icon.png"
+  "icon": "assets/tunnelcart/icon.png",
+  "mixins": [
+    "tunnelcart.mixins.json"
+  ]
 }

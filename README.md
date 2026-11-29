@@ -128,3 +128,9 @@ Fabric-мод для Minecraft **1.20.1**. Вагонетка-проходчик
 * **Shift stops the tunnel cart:** getting out of the seat (extension cart) stops it and says so in chat.
 * **Bypass message:** when the cart plans a way over/under an old track, a chat message explains that the cobblestone blocks before the ramp are slowing blocks.
 * The tunnel menu no longer closes/refuses at high speed (distance check relaxed to 32 blocks).
+
+### 4.1.6
+* **Own speed engine for the tunnel cart.** The cart is moved along the built path by the mod itself (no vanilla rail physics, no High-Speed Rail limit), so the slider value (up to 300 b/s) is the real speed. It brakes / accelerates smoothly with constant deceleration before a turn (7.5 b/s at the corner), before slopes (10 b/s) and before the end of the route (stops exactly at the target); the length of the slowing zones is the braking distance it needs.
+* **Speed follows the building pace.** The cart never outruns the built track; when the building is slower than the slider, a "speed limited" notice shows the real speed. Building is limited to ~30 ms per tick to protect the server TPS.
+* **Own engine for ordinary minecarts** (switch in the settings screen, `vanillaMinecartEngine` in `config/tunnelcart.json`, off by default): the cart is carried along the rails block by block for as far as it travels in a tick (curves and slopes work at any speed), the second slider is its real speed on any block, powered rails accelerate it, unpowered ones brake it, curved rails limit it to 8 b/s.
+

@@ -78,6 +78,7 @@ public class TunnelCartMod implements ModInitializer {
         // ordinary minecarts: the slider is their real speed on High-Speed Rail blocks (300 = no limit),
         // and curves stay at the vanilla 8 b/s
         ServerTickEvents.END_WORLD_TICK.register(world -> {
+            if (TunnelCartConfig.vanillaEngine()) return;   // the own engine does this itself
             double cap = TunnelCartConfig.vanillaLimited() ? TunnelCartConfig.vanillaSpeed() / 20.0 : Double.MAX_VALUE;
             for (Entity e : world.iterateEntities()) {
                 if (!(e instanceof AbstractMinecartEntity m) || e instanceof TunnelCartEntity || e instanceof ExtensionCartEntity) continue;

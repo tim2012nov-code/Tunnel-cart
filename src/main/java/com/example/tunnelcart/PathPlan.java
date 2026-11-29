@@ -216,8 +216,17 @@ public final class PathPlan {
         return false;
     }
 
+    /** Unit direction {dx, dz} of the path at path coordinate u (node units). */
+    public double[] dirAt(double u) {
+        if (u < 0) return new double[]{h0.getOffsetX(), h0.getOffsetZ()};
+        int i = (int) Math.floor(u);
+        Node a = node(i), b = node(i + 1);
+        double dx = b.pos.getX() - a.pos.getX(), dz = b.pos.getZ() - a.pos.getZ(), l = Math.hypot(dx, dz);
+        return l < 1e-9 ? new double[]{a.out.getOffsetX(), a.out.getOffsetZ()} : new double[]{dx / l, dz / l};
+    }
+
     /** Point of the path (through the node centres) at path coordinate u (node units): {x, y, z}. */
-    private double[] pathAt(double u) {
+    public double[] pathAt(double u) {
         if (u <= 0) {
             Node n0 = node(0);
             return new double[]{n0.pos.getX() + 0.5 + h0.getOffsetX() * u, n0.pos.getY(), n0.pos.getZ() + 0.5 + h0.getOffsetZ() * u};
