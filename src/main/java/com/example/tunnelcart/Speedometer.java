@@ -3,6 +3,7 @@ package com.example.tunnelcart;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
+import net.minecraft.network.packet.s2c.play.EntityPositionS2CPacket;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -44,8 +45,23 @@ public final class Speedometer {
         } catch (Exception ignored) { /* try again later */ }
     }
 
+    /**
+     * A minecart is only synchronised every 8 ticks, and a client only interpolates between those snapshots: a fast cart
+     * jumps tens of blocks at a time and the rider's view jerks back and forth. Fast carts get a position every tick.
+     */
+    private static void syncFastCarts(ServerWorld world) {
+        for (Entity e : world.iterateEntities()) {
+            if (!(e instanceof AbstractMinecartEntity) || e instanceof TunnelCartEntity || e instanceof ExtensionCartEntity) continue;
+            if (!e.hasPassengers()) continue;
+            Vec3d v = e.getVelocity();
+            if (Math.hypot(v.x, v.z) < 0.5) continue;           // slower than 10 b/s: the normal synchronisation is fine
+            world.getChunkManager().sendToNearbyPlayers(e, new EntityPositionS2CPacket(e));
+        }
+    }
+
     public static void tick(ServerWorld world) {
         reloadConfigIfChanged();
+        syncFastCarts(world);
         for (ServerPlayerEntity p : world.getPlayers(pl -> true)) {
             Entity v = p.getVehicle();
             if (!(v instanceof AbstractMinecartEntity)) { STATES.remove(p); continue; }

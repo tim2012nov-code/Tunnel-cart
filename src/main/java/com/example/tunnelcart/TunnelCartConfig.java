@@ -15,12 +15,19 @@ public final class TunnelCartConfig {
 
     private static volatile double buildSpeed = 75.0;     // tunnel cart on straight stretches
     private static volatile double vanillaSpeed = 500.0;  // ordinary minecarts; 500 = no limit
+    /**
+     * Speed limit of an ordinary minecart with a rider (b/s). The game cannot stream the world to the rider faster than
+     * about this: beyond it the client's cart ends up in chunks it has not received yet, freezes and jerks.
+     * Only in config/tunnelcart.json ("ridingMinecartSpeed"), applied live.
+     */
+    private static volatile double riderSpeed = 120.0;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private TunnelCartConfig() {}
 
     public static double buildSpeed() { return buildSpeed; }
     public static double vanillaSpeed() { return vanillaSpeed; }
+    public static double riderSpeed() { return riderSpeed; }
 
     /** Kept only so that a leftover HsrConfig.java still compiles; nothing uses it. */
     public static int hsrSpeed() { return Math.max(1, (int) Math.round(Math.max(buildSpeed, vanillaSpeed))); }
@@ -58,6 +65,7 @@ public final class TunnelCartConfig {
             double b = o.has("tunnelCartSpeed") ? o.get("tunnelCartSpeed").getAsDouble() : buildSpeed;
             double v = o.has("vanillaMinecartSpeed") ? o.get("vanillaMinecartSpeed").getAsDouble() : vanillaSpeed;
             set(b, v);
+            if (o.has("ridingMinecartSpeed")) riderSpeed = clamp(o.get("ridingMinecartSpeed").getAsDouble());
         } catch (Exception ignored) { /* keep defaults */ }
     }
 
@@ -66,6 +74,7 @@ public final class TunnelCartConfig {
             JsonObject o = new JsonObject();
             o.addProperty("tunnelCartSpeed", buildSpeed);
             o.addProperty("vanillaMinecartSpeed", vanillaSpeed);
+            o.addProperty("ridingMinecartSpeed", riderSpeed);
             Files.writeString(file(), GSON.toJson(o), StandardCharsets.UTF_8);
         } catch (Exception ignored) { /* not fatal */ }
     }
