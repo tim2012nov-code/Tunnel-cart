@@ -1,5 +1,6 @@
 package com.example.tunnelcart.client;
 
+import com.example.tunnelcart.Accel;
 import com.example.tunnelcart.TunnelCartConfig;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -51,6 +52,9 @@ public class ConfigScreen extends Screen {
         int y = top() + 24, cx = width / 2;
         ctx.drawCenteredTextWithShadow(textRenderer,
                 Text.translatable("tunnelcart.cfg.brake", TunnelCartConfig.brakeFor(tunnel)).formatted(Formatting.GRAY), cx, y, 0xAAAAAA);
+        y += 12;
+        ctx.drawCenteredTextWithShadow(textRenderer,
+                Text.translatable("tunnelcart.cfg.torches", Accel.torchesFor(tunnel)).formatted(Formatting.GRAY), cx, y, 0xAAAAAA);
         y += 12;
         if (tunnel > TunnelCartConfig.RECOMMENDED_MAX + 1e-9) {
             ctx.drawCenteredTextWithShadow(textRenderer,

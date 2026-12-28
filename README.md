@@ -42,7 +42,7 @@ Fabric-мод для Minecraft **1.20.1**. Вагонетка-проходчик
 
 ## 4.0
 
-* **Redstone torches** – button "Torches: on/off" under the cart menu. When on, every 16th rail gets a redstone wall torch next to it (plus three extra torches after a turn: right after the turn and 16 and 32 blocks later); redstone blocks stay every 8th rail. Needs redstone torches in the cart.
+* **Redstone torches** – button "Torches: on/off" under the cart menu. When on, every 17th rail gets a redstone wall torch next to it (a torch powers 8 rails each way). Acceleration torches are always placed regardless of the button: after the start, a turn and a slope the stretch gets as many torches as the cart speed needs (e.g. 2 at 75 b/s, 10 at 300, 21 at 500), 17 rails apart, the first one 8 rails in; redstone blocks stay every 8th rail. Needs redstone torches in the cart.
 * **By coordinates** – button "By coordinates" opens a menu with X / Y / Z (Y empty = current level). The route is: straight along the cart's heading → **one** turn → straight to the target → climb/descent at the very end.
   * The turn is a plain curved rail (keep a few plain rails in the cart). Before the turn and after it there are 15 slowing blocks (cobblestone) under the rails.
   * A climb or descent is the last thing on the route: 15 slowing blocks before it, then 11 straight rails after it.
@@ -133,3 +133,9 @@ Fabric-мод для Minecraft **1.20.1**. Вагонетка-проходчик
 * **Speed follows the building pace.** The cart never outruns the built track; when the building is slower than the slider, a "speed limited" notice shows the real speed. Building is limited to ~30 ms per tick to protect the server TPS.
 * **Own engine for ordinary minecarts** (switch in the settings screen, `vanillaMinecartEngine` in `config/tunnelcart.json`, off by default): the cart is carried along the rails block by block for as far as it travels in a tick (curves and slopes work at any speed), the second slider is its real speed on any block, powered rails accelerate it, unpowered ones brake it, curved rails limit it to 8 b/s.
 
+
+
+## 4.2.0
+
+* Number of acceleration torches follows the set cart speed (17 rails per torch, shown in the settings screen).
+* The tunnel cart eases off smoothly when chunks or building lag behind, and picks up speed again; ordinary minecarts use the same chunk-adaptive governor.

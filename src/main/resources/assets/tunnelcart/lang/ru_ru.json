@@ -52,5 +52,6 @@
  "tunnelcart.detour_under": "Проходчик: впереди старый путь — иду ПОД ним. Булыжник перед спуском (%s блоков) — это тормозные блоки, так и должно быть.",
  "tunnelcart.alert.title.pace": "СКОРОСТЬ ОГРАНИЧЕНА",
  "tunnelcart.alert.pace": "Стройка не успевает: едем %s б/с из %s",
- "tunnelcart.speedometer": "Скорость: %s б/с"
+ "tunnelcart.speedometer": "Скорость: %s б/с",
+ "tunnelcart.cfg.torches": "Факелов на разгон: %s (по 17 рельсов каждый)"
 }

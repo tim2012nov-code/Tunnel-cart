@@ -8,6 +8,8 @@ package com.example.tunnelcart;
 public final class SpeedEngine {
     public static final double TURN_SPEED = 0.375;   // 7.5 blocks/s at the corner
     public static final double SLOPE_SPEED = 0.5;    // 10 blocks/s on slopes
+    /** The cart uses at most 1/PACE_TICKS of its lead over the building per tick, so it eases off smoothly when the building stalls. */
+    public static final double PACE_TICKS = 4.0;
 
     public static final class State {
         public double prog;      // position along the path (nodes)
@@ -54,7 +56,9 @@ public final class SpeedEngine {
         int brakeLen = plan.brake();
         double dec = decel(vmax, brakeLen), acc = accel(vmax);
         s.vProfile = profileLimit(plan, s.prog, s.v, vmax, dec, acc, brakeLen);
-        s.vPace = Math.max(0.0, built - s.prog - (finished ? 0.0 : 1.0));   // 1 block/tick per node of lead
+        // pace: the lead over the building (nodes) divided by PACE_TICKS. When chunks do not load and the building
+        // stops, the speed falls off gradually (never a full-speed run to the end and a stop), and it picks up again by itself
+        s.vPace = Math.max(0.0, (built - s.prog - (finished ? 0.0 : 1.0)) / (finished ? 1.0 : PACE_TICKS));
         double target = Math.min(s.vProfile, s.vPace);
         double v = Math.min(s.v + acc, target);
         if (v < 1e-6) v = 0.0;

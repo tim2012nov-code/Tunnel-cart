@@ -51,6 +51,9 @@ public final class PathPlan {
     private final int l1, l2, dy;
     private final List<Detour> detours = new ArrayList<>();
     private int brakeLen = DEFAULT_BRAKE;   // length of every slowing zone (depends on the cart speed)
+    private int torchCount = 1;             // torches per acceleration stretch (depends on the cart speed)
+    private int[] zoneStart = new int[256]; // stretchStart cache
+    private int zoneKnown = 0;
 
     private PathPlan(BlockPos origin, Direction h0, Direction h1, boolean target, int l1, int l2, int dy) {
         this.origin = origin.toImmutable(); this.h0 = h0; this.h1 = h1; this.target = target;
@@ -186,35 +189,51 @@ public final class PathPlan {
         return new Node(c.up(v[0]), in, out, turnHere, brake, sl);
     }
 
+    /** Number of torches in every acceleration stretch (depends on the cart speed, see {@link Accel}). */
+    public void setTorches(int n) { torchCount = Math.max(1, Math.min(Accel.MAX_TORCHES, n)); }
+    public int torches() { return torchCount; }
+
     /**
-     * Rails that always get a redstone torch (even with the torch button off), so the cart can accelerate again:
-     *  - turn: before it the last rail and two more 16 apart; after it the first rail and two more 16 apart;
-     *  - slope (climb, descent, bypass): before it the last rail and two more 16 apart; on it every 16th rail;
-     *    after it the first rail and three more 16 apart.
+     * Start of the stretch node k belongs to: the first rail after a turn, the first flat rail after a slope, or
+     * the first rail of the route. Power does not pass a turn (plain rail), and a cart has to accelerate again
+     * after a turn and after a slope, so the torches are counted from there. Cached (nodes up to k never change).
+     */
+    private int stretchStart(int k) {
+        while (zoneKnown <= k) {
+            int j = zoneKnown;
+            int z;
+            if (j < 1) z = 0;
+            else {
+                Node cur = node(j), prev = node(j - 1);
+                boolean start = j == 1 || prev.corner || (prev.slope != Slope.FLAT && cur.slope == Slope.FLAT);
+                z = start && !cur.corner ? j : zoneStart[j - 1];
+            }
+            if (j >= zoneStart.length) zoneStart = java.util.Arrays.copyOf(zoneStart, zoneStart.length * 2);
+            zoneStart[j] = z;
+            zoneKnown++;
+        }
+        return zoneStart[k];
+    }
+
+    /** Position of rail k in its stretch if a torch belongs there (every 17th rail, the first one 8 rails in), else -1. */
+    private int torchOffset(int k) {
+        if (k < 1 || node(k).corner) return -1;
+        int off = k - stretchStart(k);
+        return off % Accel.SPAN == Accel.FIRST ? off : -1;
+    }
+
+    /**
+     * Rails that always get a redstone torch, even with the torch button off, so a cart can accelerate again:
+     * the stretch after the start, after every turn and after every slope gets as many torches as the cart speed needs
+     * (see {@link Accel#torchesFor}). A torch powers 8 rails on each side, so they are 17 rails apart.
      */
     public boolean boost(int k) {
-        if (k < 1) return false;
-        if (hasTurn()) {
-            int before = (l1 - 1) - k, after = k - (l1 + 1);
-            if (before == 0 || before == 16 || before == 32) return true;
-            if (after == 0 || after == 16 || after == 32) return true;
-        }
-        Node nd = node(k);
-        if (nd.slope != Slope.FLAT) {
-            int r = 0;
-            while (k - r - 1 >= 0 && node(k - r - 1).slope != Slope.FLAT) r++;
-            return r % 16 == 15;
-        }
-        for (int off = 0; off <= 32; off += 16) {           // slope starts 1, 17 or 33 rails ahead
-            int t = k + 1 + off;
-            if (node(t).slope != Slope.FLAT && node(t - 1).slope == Slope.FLAT) return true;
-        }
-        for (int back = 1; back <= 49; back += 16) {        // slope ended 1, 17, 33 or 49 rails ago
-            int t = k - back;
-            if (t >= 0 && node(t).slope != Slope.FLAT && node(t + 1).slope == Slope.FLAT) return true;
-        }
-        return false;
+        int off = torchOffset(k);
+        return off >= 0 && off / Accel.SPAN < torchCount;
     }
+
+    /** Torch button on: a torch every 17th rail of every stretch (continuous power along the whole route). */
+    public boolean torchSpot(int k) { return torchOffset(k) >= 0; }
 
     /** Unit direction {dx, dz} of the path at path coordinate u (node units). */
     public double[] dirAt(double u) {

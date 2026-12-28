@@ -27,8 +27,8 @@ public final class CartEngine {
     private static final double SLOPE_SPEED = 2.5;      // 50 blocks/s on slopes
     private static final double GRAVITY = 0.0078125;
     private static final double RUNWAY_TICKS = 5.0;     // the cart never goes faster than its loaded runway covers in this many ticks
-    private static final double BOOST_BASE = 0.3;       // powered rail: blocks/tick gained per tick at low speed (6 b/s per tick)
-    private static final double BOOST_REL = 0.05;       // ... plus this share of the current speed (so it keeps pulling at 300+ b/s)
+    private static final double BOOST_BASE = Accel.BOOST_BASE;   // powered rail: blocks/tick gained per tick at low speed (6 b/s per tick)
+    private static final double BOOST_REL = Accel.BOOST_REL;     // ... plus this share of the current speed (so it keeps pulling at 300+ b/s)
 
     private CartEngine() {}
 

@@ -20,6 +20,7 @@ import net.minecraft.registry.tag.TagKey;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.network.packet.s2c.play.ClearTitleS2CPacket;
 import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
@@ -34,6 +35,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -46,7 +48,6 @@ public class TunnelCartEntity extends ChestMinecartEntity {
     private static final TagKey<Block> C_ORES = TagKey.of(RegistryKeys.BLOCK, new Identifier("c", "ores"));
     private static final int FLAGS = Block.NOTIFY_LISTENERS;
     private static final long BUILD_NANOS = 30_000_000L; // time the building may take per tick (keeps the server at 20 TPS)
-    private static final int SLOPE_TORCH = 16;   // torch spacing
 
     private PathPlan plan = null;
     private int built = 0;
@@ -163,13 +164,15 @@ public class TunnelCartEntity extends ChestMinecartEntity {
                 double cfgSpeed = TunnelCartConfig.buildSpeed();
                 int brakeLen = TunnelCartConfig.brakeFor(cfgSpeed);
                 if (plan.brake() != brakeLen) plan.setBrake(brakeLen);
+                plan.setTorches(Accel.torchesFor(cfgSpeed));     // torches per acceleration stretch follow the speed
                 double vmax = cfgSpeed / 20.0;                  // blocks per tick
                 if (!progInit) { prog = initialProg(); progInit = true; }
                 lastProg = Math.max(0, Math.min(built, (int) Math.floor(prog)));
 
                 // build ahead of the cart (never longer than the time budget, so the server keeps its tick rate)
                 int perTick = (int) Math.ceil(vmax);
-                int target = (int) Math.floor(prog) + Math.max(6, perTick * 3 + 3);
+                // the lead over the cart has to cover PACE_TICKS ticks of travel, or the pace limit would cut the speed
+                int target = (int) Math.floor(prog) + Math.max(12, (int) (perTick * SpeedEngine.PACE_TICKS) + 8);
                 if (plan.hasTarget()) target = Math.min(target, plan.total());
                 int budget = perTick + 3;
                 long t0 = System.nanoTime();
@@ -180,6 +183,7 @@ public class TunnelCartEntity extends ChestMinecartEntity {
                     if (!buildNode(sw, built + 1)) break;
                     built++;
                 }
+                requestChunks(sw, perTick);
                 boolean finished = plan.hasTarget() && built >= plan.total();
 
                 // speed engine: slider speed, slowed by the path (turns, slopes, the end) and by the lead over the building
@@ -230,6 +234,26 @@ public class TunnelCartEntity extends ChestMinecartEntity {
             if (seat != null) seat.follow(this);       // the seat cart moves in the same tick, so it never lags behind
         } else if (hold && !getWorld().isClient && getWorld().getBlockState(BlockPos.ofFloored(before)).isIn(net.minecraft.registry.tag.BlockTags.RAILS)) {
             setPosition(before); setVelocity(0, 0, 0);
+        }
+    }
+
+    // ------------------------------------------------------------ chunks
+    /**
+     * Keeps the chunks along the planned path (about 14 ticks of travel and at least 48 blocks) loading. The building
+     * needs the chunks around each node; asking early means the cart waits for chunks less often, and when it does
+     * wait the pace limit of the speed engine slows it down smoothly instead of a run to the end and a stop.
+     */
+    private void requestChunks(ServerWorld sw, int perTick) {
+        int look = Math.max(48, perTick * 14);
+        if (plan.hasTarget()) look = Math.min(look, Math.max(0, plan.total() - built));
+        int px = Integer.MIN_VALUE, pz = Integer.MIN_VALUE;
+        for (int j = 0; j <= look + 8; j += 8) {
+            int n = built + Math.min(j, look);
+            BlockPos p = plan.node(n).pos;
+            int cx = p.getX() >> 4, cz = p.getZ() >> 4;
+            if (cx == px && cz == pz) continue;
+            px = cx; pz = cz;
+            sw.getChunkManager().addTicket(ChunkTicketType.POST_TELEPORT, new ChunkPos(cx, cz), 2, getId());
         }
     }
 
@@ -439,7 +463,7 @@ public class TunnelCartEntity extends ChestMinecartEntity {
         // power: torches at turns and on slopes always (cart accelerates again), otherwise by the button
         boolean boost = plan.boost(k);
         boolean placed = false;
-        if (boost || (torches && k % SLOPE_TORCH == 0)) {
+        if (boost || (torches && plan.torchSpot(k))) {
             BlockPos tp = c.offset(side, 1);
             if (w.getBlockState(tp).isAir() && take(Items.REDSTONE_TORCH)) {
                 w.setBlockState(tp, Blocks.REDSTONE_WALL_TORCH.getDefaultState().with(WallRedstoneTorchBlock.FACING, side.getOpposite()), Block.NOTIFY_ALL);
